@@ -1,5 +1,5 @@
 # 08 — Development roadmap v1.1
-All tasks planned; no code/game tests yet. Dynamic terrain and water creation removed, not deferred. Authored natural environment, paused grid Build Mode, global resource pool and original vanilla-template villagers are priority.
+This document preserves the v1.1 design milestones. Current implementation and test status are in [PROJECT_STATUS.md](PROJECT_STATUS.md). Use the direct development workflow in [AGENTS.md](AGENTS.md) and the [owner's in-game checklist](IN_GAME_CHECKLIST.md).
 
 ## Milestones
 | Phase | Deliverable | Exit criteria | Indicative engineering effort* |
@@ -49,4 +49,4 @@ Runtime + pause/camera/grid/hide/pool spikes → scenic authored plot and pre-au
 - [ ] All required gates and performance/asset/compatibility tests passed or accepted explicit fallback.
 
 ## Tracking
-Use tasks/todo.md or tasks/backlog.csv. Verify each task; after every 2–3 tasks run focused tests and current in-game smoke, review evidence. P7 has no terrain/water R&D. For release rerun all applicable test cases and gates.
+Use `tasks/todo.md` and `tasks/backlog.csv` as design references. The owner runs in-game checks and reports failures with the checklist and logs. Agents fix confirmed regressions, run the offline tests, and update the FOMOD. Keep substantive status and design decisions in `PROJECT_STATUS.md` or `DECISIONS.md`.

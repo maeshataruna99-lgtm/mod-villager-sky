@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(VillageFactory VERSION 1.0.0 LANGUAGES CXX)
+project(VillageFactory VERSION 1.0.1 LANGUAGES CXX)
 if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "Village Factory requires Windows x64 MSVC")
 endif()
@@ -17,8 +17,13 @@ add_library(VillageFactory SHARED
   src/Simulation.cpp
   src/Board.cpp
   src/Planner.cpp
+  src/BuildPresentation.cpp
+  src/WorkshopOverlay.cpp
+  src/ResidentRoutes.cpp
+  src/GuestHousing.cpp
 )
 target_compile_options(VillageFactory PRIVATE /std:c++latest /Zc:preprocessor /utf-8 /EHsc /W4 /permissive-)
+target_link_options(VillageFactory PRIVATE /LTCG /INCREMENTAL:NO)
 target_compile_definitions(VillageFactory PRIVATE
   NDEBUG WINVER=0x0601 _WIN32_WINNT=0x0601 SKSE_SUPPORT_PATCH_SAFETY=1
   ENABLE_SKYRIM_SE=1 ENABLE_SKYRIM_AE=1 HAS_SKYRIM_MULTI_TARGETING=1

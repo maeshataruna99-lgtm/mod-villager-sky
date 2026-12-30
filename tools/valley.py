@@ -7,6 +7,7 @@ import struct
 from pathlib import Path
 
 from master_records import editor, first, records
+from valley_nav import LOCAL, add_navigation
 
 
 def pack(fmt, *values):
@@ -26,7 +27,7 @@ def number(tag, key):
 
 
 class Plugin:
-    # All new forms are local to the file after one master.
+    # The file's records follow Skyrim.esm and HearthFires.esm in the master table.
     def __init__(self):
         self.count = 0
         self.next_id = 0x1000
@@ -36,7 +37,7 @@ class Plugin:
             local = self.next_id
             self.next_id += 1
         self.count += 1
-        form = 0x01000000 | local
+        form = LOCAL | local
         return pack('4sIIIIHH', tag.encode(), len(payload), flags, form, 0, 44, 0) + payload
 
     def group(self, label, kind, payload):
@@ -44,13 +45,14 @@ class Plugin:
         if isinstance(label, str):
             label = label.encode()
         elif isinstance(label, int):
-            label = pack('I', 0x01000000 | label)
+            label = pack('I', LOCAL | label)
         return pack('4sI4sIII', b'GRUP', 24 + len(payload), label, kind, 0, 0) + payload
 
     def header(self):
         body = field('HEDR', pack('fII', 1.7, self.count, self.next_id))
         body += text('SNAM', 'Village Factory | Birchwater Vale')
         body += text('MAST', 'Skyrim.esm') + field('DATA', bytes(8))
+        body += text('MAST', 'HearthFires.esm') + field('DATA', bytes(8))
         return pack('4sIIIIHH', b'TES4', len(body), 0, 0, 0, 44, 0) + body
 
 
@@ -110,11 +112,22 @@ def coords(x, y):
     return pack('hh', y, x)
 
 
+def map_marker(plugin, edid, title, x, y, z, local, marker_type=3):
+    # STAT 0x00000010 = MapMarker; FNAM 0x03 = Visible (0x01) + Can Travel To (0x02).
+    data = text('EDID', edid) + number('NAME', 0x10)
+    data += field('XMRK', b'') + field('FNAM', pack('B', 0x03))
+    data += text('FULL', title) + field('TNAM', pack('H', marker_type))
+    data += field('DATA', pack('6f', x, y, z, 0, 0, 0))
+    return plugin.record('REFR', data, local, 0x400)
+
+
 def make_world(plugin, ids):
     world, persistent = 0x800, 0x801
     body = text('EDID', 'VF_Birchwater') + text('FULL', 'Birchwater Vale')
+    body += number('WNAM', 0x3C) + field('PNAM', pack('H', 0x0004))
     body += number('CNAM', ids['SkyrimClimate']) + number('NAM2', ids['RiverWaterFlowNE'])
-    body += field('DNAM', pack('ff', 4096, 32)) + field('DATA', b'\x00')
+    body += field('DNAM', pack('ff', 4096, 32)) + field('ONAM', pack('4f', 1.0, 0.0, 0.0, 0.0))
+    body += field('DATA', b'\x00')
     body += field('NAM0', pack('ff', -16384, -16384)) + field('NAM9', pack('ff', 20480, 20480))
     wrld = plugin.record('WRLD', body, world)
     rng = random.Random(8241)
@@ -123,10 +136,65 @@ def make_world(plugin, ids):
         data = number('NAME', ids[name]) + field('DATA', pack('6f', x,y,z,0,0,yaw))
         return plugin.record('REFR', data, local, 0x400 if local is not None else 0)
 
+    def actor_ref(name, x, y, z, yaw=0):
+        data = number('NAME', ids[name]) + field('DATA', pack('6f', x,y,z,0,0,yaw))
+        return plugin.record('ACHR', data)
+
+    # Three stone bridges aligned with South (y=5), Main (y=12), and North (y=19) grid roads.
+    bridge_ys = (-2112.0, 2368.0, 6848.0)
+    road_ys = (-2112.0, 2368.0, 6848.0)
+    west_avenue_x = -4672.0
+
+    # Peaceful wildlife placed in outer meadows/forests away from buildable plateau & river.
+    wildlife_spots = (
+        ('EncDeer',      -9600.0,  -4200.0, 0.8),
+        ('EncDeer',      -9250.0,  -3850.0, 1.4),
+        ('EncElk',       -9900.0,   4400.0, 2.2),
+        ('EncElkFemale', -9550.0,   4750.0, 2.6),
+        ('EncDeer',      11400.0,  -2800.0, 3.8),
+        ('EncDeer',      11750.0,  -2450.0, 4.1),
+        ('EncElk',       11500.0,   5200.0, 5.1),
+        ('EncElkFemale', 11850.0,   5550.0, 5.5),
+        ('EncFox',       -9400.0,    900.0, 0.4),
+        ('EncFox',       11200.0,   1400.0, 3.1),
+        ('EncFox',        2400.0,  11200.0, 4.7),
+        ('EncHare',       1600.0,  -7200.0, 1.2),
+        ('EncHare',       3400.0,  -7400.0, 2.5),
+        ('EncHare',       4600.0,  11000.0, 0.9),
+    )
+
+    trees = (
+        'TreePineForest01', 'TreePineForest02', 'TreePineForest03',
+        'TreePineForest04', 'TreePineForest05',
+        'TreeAspen01', 'TreeAspen02', 'TreeAspen03', 'TreeAspen05', 'TreeAspen06',
+    )
+    understory = (
+        'TreeFallForestShrub01', 'TreeFallForestShrub02',
+        'TreePineShrub01', 'TreePineShrub02', 'TreePineShrub03',
+        'TreeFallForestFernCluster01', 'TreeFallForestFernCluster02',
+        'TreeFallForestFernCluster03', 'TreeFallForestFernCluster04',
+    )
+    wildflowers = (
+        'TreeFloraMountainFlower01Blue', 'TreeFloraMountainFlower01Red',
+        'TreeFloraMountainFlower01Purple', 'TreeFloraMountainFlower02Blue',
+        'TreeFloraMountainFlower02Red', 'TreeFloraLavender01',
+        'TreeFloraThistle01', 'TreeFloraTundraCotton01', 'TreeFloraJuniper01',
+    )
+    mushrooms = ('FloraMushroom01', 'FloraMushroom02', 'FloraMushroom03')
+    river_props = ('RockM01', 'RockM02', 'CoastDriftWood01', 'CoastDriftWood02')
+
     header = field('DATA', pack('H', 2)) + field('XCLC', pack('iiI', 0,0,0))
     root = plugin.record('CELL', header + field('XCLW', pack('f', -2147483648)), persistent, 0x400)
-    anchors = ref('XMarkerHeading', 2048, 2368, 272, 0, 0x802)
-    anchors += ref('FarmTable01', 2048, 2560, 256, 0, 0x803)
+    px, py = 2048.0, 2368.0
+    anchors = ref('XMarkerHeading', px, py - 80.0, 272, 0, 0x802)
+    anchors += map_marker(plugin, 'VF_ValeMapMarker', 'Birchwater Vale', px, py, 272.0, 0x804, 3)
+    # Clean central hub: only Universal Storage (left) and Notice Board (right) on flat ground, 200 units apart.
+    notice_data = text('EDID', 'VF_PlazaNoticeBoard') + number('NAME', LOCAL | 0x812)
+    notice_data += field('DATA', pack('6f', px + 100.0, py + 232.0, 256.0, 0.0, 0.0, math.pi))
+    anchors += plugin.record('REFR', notice_data, 0x806, 0x400)
+    storage_data = text('EDID', 'VF_UniversalStorageRef') + number('NAME', LOCAL | 0x813)
+    storage_data += field('DATA', pack('6f', px - 100.0, py + 232.0, 256.0, 0.0, 0.0, math.pi))
+    anchors += plugin.record('REFR', storage_data, 0x807, 0x400)
     # One fixed placement origin per buildable cell, kept separate from player travel.
     for cy in range(-2,3):
         for cx in range(-2,3):
@@ -141,24 +209,77 @@ def make_world(plugin, ids):
             cell += field('DATA', pack('H',2)) + field('XCLC',pack('iiI',cx,cy,0))
             cell += field('XCLW',pack('f',32))
             content = plugin.record('LAND',land(cx,cy,ids))
-            for _ in range(60):
-                x,y = (cx+rng.random())*4096, (cy+rng.random())*4096
-                distance = max(abs(x-2048),abs(y-2048))
-                if distance < 7760 or abs(x-river(y)) < 520:
+            x0, x1 = cx * 4096.0, (cx + 1) * 4096.0
+            y0, y1 = cy * 4096.0, (cy + 1) * 4096.0
+
+            # Stone bridges crossing the river aligned with the three main east-west roads.
+            for by in bridge_ys:
+                bx = river(by)
+                if x0 <= bx < x1 and y0 <= by < y1:
+                    content += ref('BridgeShort01', bx, by, 256.0, math.pi / 2.0)
+                    content += ref('RTLampPost01', bx + 840.0, by + 270.0, 256.0, math.pi)
+                    content += ref('RTLampPost01', bx - 840.0, by - 270.0, 256.0, 0.0)
+
+            # Rich surrounding forest, understory shrubs/ferns, wildflowers, and mushrooms.
+            for _ in range(95):
+                x, y = (cx + rng.random()) * 4096.0, (cy + rng.random()) * 4096.0
+                distance = max(abs(x - 2048.0), abs(y - 2048.0))
+                river_dist = abs(x - river(y))
+                near_bridge = any(abs(y - by) < 520.0 and river_dist < 1750.0 for by in bridge_ys)
+                if distance < 7760.0 or river_dist < 560.0 or near_bridge:
                     continue
-                z = altitude(x,y)*8
-                asset = rng.choice(('TreePineForest01','TreeAspen01','TreePineForest01',
-                                    'RockM02','RockM01','TreeFloraMountainFlower01Blue'))
-                if z > 2400:
+                z = altitude(x, y) * 8.0
+                if z > 2400.0:
                     continue
-                content += ref(asset,x,y,z-6,rng.random()*math.tau)
-            if cy == 0 and -2 <= cx <= 2:
+                roll = rng.random()
+                if river_dist < 980.0 and roll < 0.45:
+                    asset = rng.choice(river_props if roll < 0.25 else wildflowers)
+                elif roll < 0.42:
+                    asset = rng.choice(trees)
+                elif roll < 0.68:
+                    asset = rng.choice(understory)
+                elif roll < 0.90:
+                    asset = rng.choice(wildflowers)
+                elif roll < 0.96:
+                    asset = rng.choice(('RockM01', 'RockM02'))
+                else:
+                    asset = rng.choice(mushrooms)
+                content += ref(asset, x, y, z - 6.0, rng.random() * math.tau)
+
+            # Peaceful wildlife actors in outer meadows/forests.
+            for species, wx, wy, wyaw in wildlife_spots:
+                if x0 <= wx < x1 and y0 <= wy < y1:
+                    wz = altitude(wx, wy) * 8.0 + 4.0
+                    content += actor_ref(species, wx, wy, wz, wyaw)
+
+            # Paved horizontal main roads (y=5, 12, 19) + flat east bridge approaches + roadside lanterns & flowers.
+            for ry in road_ys:
+                if not (y0 <= ry < y1):
+                    continue
+                rx_bridge = river(ry)
                 for index in range(16):
-                    x = cx*4096 + 128 + index*256
-                    if -4940 <= x <= 9050 and abs(x-2048)>230:
-                        content += ref('WRIntCHFloorStoneMid01',x,2368,258)
-                    if -4940 <= x <= 9050 and index%3==0 and abs(x-2048)>400:
-                        content += ref('TreeFloraMountainFlower01Red',x,2610,256)
+                    x = cx * 4096.0 + 128.0 + index * 256.0
+                    on_grid_road = -4940.0 <= x <= 9050.0
+                    on_east_approach = (rx_bridge + 740.0) <= x < -4940.0
+                    # Never place flat 256x256 slabs on sloped terrain (prevents floating step artifacts).
+                    is_flat = abs(altitude(x - 128.0, ry) - altitude(x + 128.0, ry)) <= 1 and altitude(x, ry) == 32
+                    if (on_grid_road or on_east_approach) and is_flat:
+                        content += ref('WRIntCHFloorStoneMid01', x, ry, 258.0)
+                        if on_grid_road and index % 3 == 0 and abs(x - 2048.0) > 360.0:
+                            flower = 'TreeFloraMountainFlower01Red' if ry == 2368.0 else 'TreeFloraLavender01'
+                            content += ref(flower, x, ry + 242.0, 256.0, rng.random() * math.tau)
+                        if on_grid_road and index in (3, 11) and abs(x - 2048.0) > 420.0:
+                            content += ref('RTLampPost01', x, ry - 245.0, 256.0, 0.0)
+
+            # Paved west avenue (x=1 -> X=-4672) linking South, Main, and North roads & bridges.
+            if x0 <= west_avenue_x < x1:
+                for index in range(16):
+                    y = cy * 4096.0 + 128.0 + index * 256.0
+                    if -2112.0 <= y <= 6848.0 and all(abs(y - ry) > 140.0 for ry in road_ys):
+                        content += ref('WRIntCHFloorStoneMid01', west_avenue_x, y, 258.0)
+                        if index % 4 == 0:
+                            content += ref('TreeFloraMountainFlower01Blue', west_avenue_x - 240.0, y, 256.0)
+
             record = plugin.record('CELL',cell,local)
             record += plugin.group(local,6,plugin.group(local,9,content))
             blocks[(cx//32,cy//32)][(cx//8,cy//8)].append(record)
@@ -190,8 +311,16 @@ def main():
     args=argparse.ArgumentParser()
     args.add_argument('master',type=Path)
     args.add_argument('output',type=Path)
+    args.add_argument('--from-valley', action='store_true',
+                      help='Rebuild navigation from an existing VillageFactory ESP')
     config=args.parse_args()
-    types={b'NPC_',b'PACK',b'OTFT',b'CLAS',b'LTEX',b'STAT',b'TREE',b'WATR',b'CLMT'}
+    if config.from_valley:
+        result = add_navigation(config.master.read_bytes(), Plugin(), field)
+        temp = config.output.with_suffix('.esp.tmp')
+        temp.write_bytes(result)
+        temp.replace(config.output)
+        return
+    types={b'NPC_',b'PACK',b'OTFT',b'CLAS',b'LTEX',b'STAT',b'FURN',b'MSTT',b'TREE',b'FLOR',b'WATR',b'CLMT'}
     ids, templates = {}, []
     for kind,key,flags,fields,_ in records(config.master,types,types):
         name = editor(fields)
@@ -210,9 +339,14 @@ def main():
     wheat = text('EDID','VF_FieldWheat') + field('OBND',pack('6h',-76,-69,-28,66,71,112))
     wheat += text('MODL',r'Plants\FloraWheat01.nif')
     content += plugin.group('STAT',0,plugin.record('STAT',wheat,0x811))
+    board = text('EDID', 'VF_NoticeBoardActi') + field('OBND', pack('6h', -41, -22, 0, 41, 21, 114))
+    board += text('FULL', 'Birchwater Notice Board') + text('MODL', r'Furniture\Noble\NobleLectern01.nif')
+    storage = text('EDID', 'VF_UniversalStorageActi') + field('OBND', pack('6h', -55, -35, 0, 55, 35, 55))
+    storage += text('FULL', 'Universal Storage') + text('MODL', r'Clutter\Containers\Chest01\Chest01.nif')
+    content += plugin.group('ACTI', 0, plugin.record('ACTI', board, 0x812) + plugin.record('ACTI', storage, 0x813))
     content += residents(plugin,ids,sorted(templates)) + make_world(plugin,ids)
     config.output.parent.mkdir(parents=True,exist_ok=True)
-    config.output.write_bytes(plugin.header()+content)
+    config.output.write_bytes(add_navigation(plugin.header()+content, Plugin(), field))
     print('Authored',plugin.count,'records and groups in',config.output.name)
 
 

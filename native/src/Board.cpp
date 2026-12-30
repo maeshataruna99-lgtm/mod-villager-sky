@@ -84,6 +84,39 @@ void market(Quantity amount=1)
     });
 }
 
+void expand()
+{
+    const auto& cur = GetLevel(town.level);
+    if (town.level >= MaxVillageLevel) {
+        auto body = std::format("VILLAGE EXPANSION\nLevel {}/{} ({}) — MAX LEVEL\nGrid {}..{}   Max buildings {}   Max workers {}\nLifetime sales {} gold",
+            town.level, MaxVillageLevel, cur.name, cur.minCoord, cur.maxCoord, cur.maxBuildings, cur.maxWorkers, town.lifetimeSales);
+        prompt(body, {"Back"}, [](unsigned) { manage(); });
+        return;
+    }
+    const auto check = CheckUpgrade(town);
+    const auto& next = GetLevel(check.nextLevel);
+    auto body = std::format(
+        "VILLAGE EXPANSION   |   Lv {}/{} {}\nNext: Lv {} {}   (Grid {}..{}, Max {} bldg, {} workers)\nCost: {} gold (need {})   Workers need: {}   Sales need: {}g\nRequired buildings: {}   |   Status: {}",
+        town.level, MaxVillageLevel, cur.name,
+        next.level, next.name, next.minCoord, next.maxCoord, next.maxBuildings, next.maxWorkers,
+        next.upgradeGold, check.goldNeeded, check.workersNeeded, check.salesNeeded,
+        check.buildingsMet ? "OK" : "Incomplete",
+        check ? "Ready to expand" : ErrorText(check.error));
+    prompt(body, {"Expand", "Sandbox +1", "Back"}, [](unsigned i) {
+        if (i == 0) {
+            auto r = UpgradeVillage(town, false);
+            if (r) REX::INFO("[board] expanded village to level {}", town.level);
+            status(r, "Village expanded!");
+        } else if (i == 1) {
+            auto r = UpgradeVillage(town, true);
+            if (r) REX::INFO("[board] sandbox-expanded village to level {}", town.level);
+            status(r, "Sandbox level unlocked.");
+        } else {
+            manage();
+        }
+    });
+}
+
 void reports(bool previous=false)
 {
     auto& r=previous?town.previousWeek:town.currentWeek;
@@ -94,37 +127,101 @@ void reports(bool previous=false)
         auto st=Stock(town,item);
         body+=std::format("{} {} (+{} reserved)   ",Name(item),st.available,st.reserved);
     }
-    prompt(body,{previous?"Current":"Previous","Policies","Back"},[=](unsigned i) {
-        if (!i) reports(!previous); else if (i==1) policies(); else manage();
+    prompt(body,{previous?"Current":"Previous","Policies","Expand","Back"},[=](unsigned i) {
+        if (!i) reports(!previous); else if (i==1) policies(); else if (i==2) expand(); else manage();
+    });
+}
+
+void assignWorksite(Worker worker, unsigned index = 0)
+{
+    std::vector<Id> sites{0};
+    for (const auto& site : town.buildings)
+        if (CanAssignWorksite(site, worker.role)) sites.push_back(site.id);
+    const Id selected = sites[index % sites.size()];
+    const auto site = std::ranges::find(town.buildings, selected, &Building::id);
+    auto description = selected && site != town.buildings.end()
+        ? std::format("{} #{}", GetBlueprint(site->placement.blueprint).name, selected)
+        : std::string("Any eligible site");
+    prompt(std::format("ASSIGN WORKSITE\n{} | {}", Name(worker.role), description),
+        {"Assign", "Next", "Cancel"}, [=](unsigned button) {
+            if (button == 1) return assignWorksite(worker, index + 1);
+            if (button == 0)
+                status(AssignWorker(town, worker.id, worker.home, worker.role, selected, worker.shiftStart),
+                       "Worksite assigned.");
+        });
+}
+
+void recruitCutscene(unsigned candidate = 0, unsigned houseIndex = 0, std::optional<Role> roleOverride = std::nullopt)
+{
+    std::vector<Id> houses;
+    for (const auto& b : town.buildings) {
+        if (b.id && b.stage == Stage::Complete && b.placement.blueprint == Blueprint::House) {
+            houses.push_back(b.id);
+        }
+    }
+    const auto c = GetCandidate(town, candidate);
+    const Role chosenRole = roleOverride.value_or(c.role);
+    const Id selectedHome = houses.empty() ? 0 : houses[houseIndex % houses.size()];
+    showApplicantPreview(c);
+
+    std::string homeText = selectedHome
+        ? std::format("House #{}", selectedHome)
+        : std::string("None (build a Villager house first)");
+    auto body = std::format(
+        "SETTLER SEEKING HOME  ({}/{})\n{}   |   {}\n{}\n\nSpecialty: {} (Skill {})   |   Craft {}   Combat {}   Farm {}\nAssigned Job: {}   |   Home: {}   |   Wage: {}g/day",
+        candidate + 1, CandidateCount, c.name, c.portraitLabel, c.pitch,
+        Name(c.role), c.skill, c.craftStat, c.combatStat, c.farmStat,
+        Name(chosenRole), homeText, DailyWage);
+
+    prompt(body, {"Recruit", "Next settler", "Change job", "Change house", "Back"}, [=](unsigned i) {
+        if (i == 0) {
+            clearApplicantPreview();
+            if (!selectedHome) {
+                return notify("Build and finish a Villager house first to house this settler.");
+            }
+            status(Recruit(town, candidate, selectedHome, chosenRole), "New resident welcomed to Birchwater!");
+        } else if (i == 1) {
+            recruitCutscene((candidate + 1) % CandidateCount, houseIndex, std::nullopt);
+        } else if (i == 2) {
+            recruitCutscene(candidate, houseIndex, Role((unsigned(chosenRole) + 1) % unsigned(Role::Count)));
+        } else if (i == 3) {
+            recruitCutscene(candidate, houses.empty() ? 0 : (houseIndex + 1) % static_cast<unsigned>(houses.size()), chosenRole);
+        } else {
+            clearApplicantPreview();
+            manage();
+        }
     });
 }
 
 void roster(Id home=0, unsigned candidate=0, Role role=Role::Builder, unsigned index=0)
 {
     if (home) {
-        auto c=GetCandidate(town,candidate);
-        prompt(std::format("APPLICANT {} of {}\n{}    Skill {}\nHouse #{}   Job {}   Wage {} / day",
-            candidate+1,CandidateCount,c.name,c.skill,home,Name(role),DailyWage),
-            {"Recruit","Next person","Change job","Back"},[=](unsigned i) {
-                if (i==0) status(Recruit(town,candidate,home,role),"New resident hired.");
-                if (i==1) roster(home,(candidate+1)%CandidateCount,role);
-                if (i==2) roster(home,candidate,Role((unsigned(role)+1)%unsigned(Role::Count)));
-                if (i==3) manage();
-            });
-        return;
+        unsigned houseIdx = 0;
+        unsigned seen = 0;
+        for (const auto& b : town.buildings) {
+            if (b.id && b.stage == Stage::Complete && b.placement.blueprint == Blueprint::House) {
+                if (b.id == home) houseIdx = seen;
+                ++seen;
+            }
+        }
+        return recruitCutscene(candidate, houseIdx, std::nullopt);
     }
     std::vector<Worker> workers;
     for (auto w:town.workers) if (w.id) workers.push_back(w);
-    if (workers.empty()) return notify("Recruit through a completed villager house.");
+    if (workers.empty()) {
+        return recruitCutscene(0, 0, std::nullopt);
+    }
     auto w=workers[index%workers.size()];
     auto c=GetCandidate(town,w.candidate);
-    prompt(std::format("RESIDENTS  {}/{}\n{}   {}    Needs {}\nHome #{}   Bed {}   Shift {:02}:00   Owed {}",
-        index%workers.size()+1,workers.size(),c.name,Name(w.role),w.needs,w.home,w.bed+1,w.shiftStart,w.arrears),
-        {"Next","Change job","Shift +4","Rehouse","Dismiss","Back"},[=](unsigned i) {
-            if (!i) return roster(0,0,role,index+1);
-            if (i==1) status(AssignWorker(town,w.id,w.home,Role((unsigned(w.role)+1)%unsigned(Role::Count)),0,w.shiftStart));
-            if (i==2) status(AssignWorker(town,w.id,w.home,w.role,w.worksite,(w.shiftStart+4)%24));
-            if (i==3) {
+    prompt(std::format("RESIDENTS  {}/{}\n{} ({})   |   {}   Needs {}\nHome #{}   Bed {}   Shift {:02}:00   Owed {}\nWorksite {}",
+        index%workers.size()+1,workers.size(),c.name,c.portraitLabel,Name(w.role),w.needs,w.home,w.bed+1,w.shiftStart,w.arrears,
+        w.worksite ? std::format("#{}", w.worksite) : "Any eligible site"),
+        {"Recruit new","Next","Change job","Shift +4","Rehouse","Dismiss","Worksite","Back"},[=](unsigned i) {
+            if (i==0) return recruitCutscene(0, 0, std::nullopt);
+            if (i==1) return roster(0,0,role,index+1);
+            if (i==2) status(AssignWorker(town,w.id,w.home,Role((unsigned(w.role)+1)%unsigned(Role::Count)),0,w.shiftStart));
+            if (i==3) status(AssignWorker(town,w.id,w.home,w.role,w.worksite,(w.shiftStart+4)%24));
+            if (i==4) {
                 for (auto& b:town.buildings) if (b.id && b.id!=w.home && b.placement.blueprint==Blueprint::House &&
                     AssignWorker(town,w.id,b.id,w.role,w.worksite,w.shiftStart)) {
                     REX::INFO("[resident] event=rehoused worker={} from={} to={}", w.id, w.home, b.id);
@@ -132,18 +229,78 @@ void roster(Id home=0, unsigned candidate=0, Role role=Role::Builder, unsigned i
                 }
                 notify("No free bed in another house.");
             }
-            if (i==4) prompt("Release this worker from the roster?",{"Dismiss","Cancel"},[=](unsigned j) {
+            if (i==5) prompt("Release this worker from the roster?",{"Dismiss","Cancel"},[=](unsigned j) {
                 if (!j) status(DismissWorker(town,w.id),"Employment ended.");
             });
-            if (i==5) manage();
+            if (i==6) assignWorksite(w);
+            if (i==7) manage();
         });
+}
+
+void manageBlacksmith(Id id)
+{
+    auto it = std::ranges::find(town.buildings, id, &Building::id);
+    if (it == town.buildings.end()) return manage();
+    const auto& b = *it;
+    const auto& cur = GetBuildingTier(Blueprint::Blacksmith, b.tier);
+    std::string ownerName = "Unassigned (assign a Blacksmith worker)";
+    if (b.ownerWorkerId) {
+        auto wit = std::ranges::find(town.workers, b.ownerWorkerId, &Worker::id);
+        if (wit != town.workers.end()) ownerName = GetCandidate(town, wit->candidate).name;
+    }
+    std::string nextInfo = "MAX TIER REACHED";
+    if (b.tier < MaxBuildingTier) {
+        const auto& nxt = GetBuildingTier(Blueprint::Blacksmith, static_cast<std::uint8_t>(b.tier + 1));
+        nextInfo = std::format("Next Lv {}: {} ({}g, {}T, {}S -> {}g/day)",
+            nxt.tier, nxt.title, nxt.upgradeGold, nxt.upgradeCost.timber, nxt.upgradeCost.stone, nxt.dailyIncome);
+    }
+    auto body = std::format(
+        "BLACKSMITH #{}  |  Lv {}/{} {}\nOwner: {}\nWares: {}\nIncome: {}g/day   |   Lifetime earned: {}g\n{}",
+        b.id, b.tier, MaxBuildingTier, cur.title, ownerName, cur.wares, cur.dailyIncome, b.lifetimeRevenue, nextInfo);
+    prompt(body, {"Upgrade Lv +1", "Assign owner", "Back"}, [id](unsigned i) {
+        if (i == 0) {
+            auto r = UpgradeBuilding(town, id);
+            if (r) {
+                REX::INFO("[build] event=building_upgraded id={} tier={}", id, r.amount);
+                syncWorld();
+            }
+            status(r, "Blacksmith upgraded!");
+        } else if (i == 1) {
+            for (const auto& w : town.workers) {
+                if (w.id && w.role == Role::Blacksmith) {
+                    auto r = AssignWorker(town, w.id, w.home, Role::Blacksmith, id, w.shiftStart);
+                    if (r) REX::INFO("[build] event=owner_assigned id={} worker={}", id, w.id);
+                    return status(r, "Blacksmith owner assigned!");
+                }
+            }
+            notify("Recruit a worker with role Blacksmith first (Workers -> Recruit).");
+        } else {
+            manage();
+        }
+    });
 }
 
 void work(Building b)
 {
     auto task=[id=b.id](Task t){status(StartManualWork(town,t,id),"Work started. Return to the board to cancel.");};
-    if (b.stage!=Stage::Complete) return task(Task::Construct);
+    if (b.stage!=Stage::Complete) {
+        prompt(std::format("UNDER CONSTRUCTION #{}\n{}  |  Stage: {}\nWorkers hammer automatically, or help build right now.",
+            b.id, GetBlueprint(b.placement.blueprint).name, Name(b.stage)),
+            {"Help build (+1)", "Queue work-hour", "Back"}, [id=b.id, task](unsigned i) {
+                if (i == 0) {
+                    auto r = HelpBuild(town, id);
+                    if (r) syncWorld();
+                    status(r, "Construction advanced!");
+                } else if (i == 1) {
+                    task(Task::Construct);
+                } else {
+                    manage();
+                }
+            });
+        return;
+    }
     switch (b.placement.blueprint) {
+    case Blueprint::Blacksmith: manageBlacksmith(b.id); break;
     case Blueprint::House: roster(b.id); break;
     case Blueprint::Field: task(b.harvestHour?Task::Harvest:Task::Plant); break;
     case Blueprint::CowPen:
@@ -166,7 +323,7 @@ void work(Building b)
     case Blueprint::Market: market(); break;
     case Blueprint::Warehouse: showStock(); break;
     case Blueprint::Mansion: case Blueprint::Cottage: case Blueprint::GuestCottage: case Blueprint::Estate:
-        status(SetPlayerHome(town,b.id),"Private home selected."); break;
+        privateResidence(b.id); break;
     default: notify("No work at this site.");
     }
 }
@@ -223,6 +380,7 @@ void resetBoard()
 {
     choice = {};
     dialog = false;
+    clearApplicantPreview();
 }
 
 void pollBoard()
@@ -235,6 +393,13 @@ void pollBoard()
     resetBoard();
     afterClose = {};
     stopDraft();
+}
+
+void openStorage()
+{
+    if (!safe() || !atVale()) return;
+    if (!town.claimed) return manage();
+    showStock();
 }
 
 void manage()
@@ -254,8 +419,9 @@ void manage()
             });
         return;
     }
+    const bool working = town.manual.target != 0;
     prompt("BIRCHWATER   |   "+std::to_string(town.treasury)+" gold\n"+GetSummary(town),
-        {"Plan","Sites","Store","Workers","Market","Report","Stop work","Return","Close"},[](unsigned i) {
+        {"Workshop Build","Sites","Store","Workers","Market","Report",working?"Stop work":"Expand","Return","Close"},[working](unsigned i) {
             if (!atVale()) return;
             switch(i) {
             case 0: startDraft(); break;
@@ -264,7 +430,7 @@ void manage()
             case 3: roster(); break;
             case 4: market(); break;
             case 5: reports(); break;
-            case 6: status(CancelManualWork(town)); break;
+            case 6: if (working) status(CancelManualWork(town)); else expand(); break;
             case 7: travel(); break;
             }
         });

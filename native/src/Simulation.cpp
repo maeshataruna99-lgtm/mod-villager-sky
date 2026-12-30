@@ -1,6 +1,9 @@
 #include "Simulation.h"
+#include "ValeRoutes.h"
+#include "WorkshopMath.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <sstream>
 #include <utility>
@@ -39,12 +42,106 @@ constexpr std::array catalog{
     BlueprintDef{"Market", 3, 2, 0, 0, 1, {8, 4}, {6, 10}},
     BlueprintDef{"Path", 1, 1, 0, 0, 0, {1, 0}, {0, 1}},
     BlueprintDef{"Fence", 1, 2, 0, 0, 0, {2, 0}, {0, 3}},
-    BlueprintDef{"Garden", 1, 1, 0, 0, 0, {1, 0}, {0, 2}}
+    BlueprintDef{"Garden", 1, 1, 0, 0, 0, {1, 0}, {0, 2}},
+    BlueprintDef{"Blacksmith", 3, 3, 0, 0, 1, {16, 12}, {10, 22}}
 };
 static_assert(catalog.size() == static_cast<std::size_t>(Blueprint::Count));
 constexpr BlueprintDef unknownBlueprint{"Unknown blueprint"};
+constexpr std::array<BuildingTierDef, MaxBuildingTier> blacksmithTiers{{
+    {1, "Apprentice Forge",    "Iron daggers, nails, basic ingots",          25, {0,  0},    0},
+    {2, "Village Smithy",      "Steel swords, shields, horseshoes",          55, {10, 10},  150},
+    {3, "Journeyman Foundry",  "Dwarven & Elven blades, fine plate",        100, {16, 18},  400},
+    {4, "Master Armory",       "Orcish & Glass arms, tempered armor",       165, {24, 28},  900},
+    {5, "Grand Skyforge Hall", "Ebony & Masterwork gear, rare ingots",      260, {32, 40}, 1800},
+}};
+constexpr std::array<BuildingTierDef, MaxBuildingTier> genericTiers{{
+    {1, "Tier 1 Basic",       "Standard village service",   0, {0,  0},    0},
+    {2, "Tier 2 Improved",    "Reinforced fittings",        0, {8,  8},  120},
+    {3, "Tier 3 Prosperous",  "Expanded fixtures",          0, {14, 14}, 320},
+    {4, "Tier 4 Grand",       "Masterwork stonework",       0, {20, 22}, 700},
+    {5, "Tier 5 Landmark",    "Finest hold craftsmanship",  0, {28, 30}, 1400},
+}};
+constexpr BuildingTierDef unknownTier{0, "Unknown", ""};
+constexpr std::array<LevelDef, MaxVillageLevel> levelCatalog{{
+    {1, "Homestead",  7, 16,  10,  2,  150,  0,    0, 0,    0},
+    {2, "Hamlet",     5, 18,  24,  4,  350,  0,  300, 1,    0},
+    {3, "Village",    3, 20,  48,  6,  750,  5,  800, 3,  300},
+    {4, "Town",       2, 21,  84,  9, 1500, 10, 2000, 5, 1500},
+    {5, "Grand Vale", 1, 22, 128, 12, 3000, 15, 5000, 8, 4000}
+}};
+constexpr LevelDef unknownLevel{0, "Unknown"};
 constexpr std::array stageShares{0U, 25U, 50U, 75U, 90U, 100U};
 constexpr std::array stageHours{1U, 2U, 2U, 2U, 1U, 1U};
+
+void ApplyLevelParcel(Parcel& parcel, std::uint8_t level)
+{
+    const auto clamped = level < 1 ? std::uint8_t{1} : (level > MaxVillageLevel ? MaxVillageLevel : level);
+    const auto& def = levelCatalog[clamped - 1];
+    parcel.width = GridSize;
+    parcel.height = GridSize;
+    for (int y = 0; y < GridSize; ++y) {
+        for (int x = 0; x < GridSize; ++x) {
+            const bool outerBorder = x == 0 || y == 0 || x == GridSize - 1 || y == GridSize - 1;
+            const bool inRing = x >= def.minCoord && x <= def.maxCoord && y >= def.minCoord && y <= def.maxCoord;
+            auto& tile = parcel.tiles[static_cast<std::size_t>(y * GridSize + x)];
+            if (outerBorder) {
+                tile = Tile::Protected;
+            } else if (IsValeRoute(x, y)) {
+                tile = Tile::Route;
+            } else if (inRing) {
+                tile = Tile::Buildable;
+            } else {
+                tile = Tile::Protected;
+            }
+        }
+    }
+}
+
+unsigned CountCompleted(const State& state, Blueprint bp)
+{
+    unsigned count = 0;
+    for (const auto& b : state.buildings) {
+        if (b.id && b.stage == Stage::Complete && b.placement.blueprint == bp) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+std::size_t ActiveBuildingCount(const State& state)
+{
+    return static_cast<std::size_t>(std::count_if(state.buildings.begin(), state.buildings.end(),
+        [](const Building& b) { return b.id != 0; }));
+}
+
+std::size_t ActiveWorkerCount(const State& state)
+{
+    return static_cast<std::size_t>(std::count_if(state.workers.begin(), state.workers.end(),
+        [](const Worker& w) { return w.id != 0; }));
+}
+
+bool UpgradeBuildingsMet(const State& state, std::uint8_t nextLevel)
+{
+    switch (nextLevel) {
+    case 2:
+        return CountCompleted(state, Blueprint::Warehouse) >= 1 &&
+               CountCompleted(state, Blueprint::House) >= 1 &&
+               CountCompleted(state, Blueprint::Field) >= 1;
+    case 3:
+        return CountCompleted(state, Blueprint::CowPen) >= 1 &&
+               CountCompleted(state, Blueprint::Dairy) >= 1 &&
+               CountCompleted(state, Blueprint::Market) >= 1;
+    case 4:
+        return CountCompleted(state, Blueprint::Chapel) >= 1 &&
+               CountCompleted(state, Blueprint::House) >= 3;
+    case 5:
+        return CountCompleted(state, Blueprint::Estate) >= 1 &&
+               CountCompleted(state, Blueprint::House) >= 5 &&
+               CountCompleted(state, Blueprint::Market) >= 2;
+    default:
+        return false;
+    }
+}
 
 template <class Enum>
 constexpr std::size_t Index(Enum value)
@@ -251,12 +348,14 @@ bool PrivateHome(Blueprint blueprint)
 bool CompatibleWorksite(const Building& building, Role role)
 {
     switch (role) {
-    case Role::Builder: return true;
+    case Role::Builder: return building.stage != Stage::Complete;
     case Role::Farmer: return Completed(building, Blueprint::Field);
     case Role::Herder: return Completed(building, Blueprint::CowPen);
     case Role::DairyWorker: return Completed(building, Blueprint::Dairy);
     case Role::Hauler: return Completed(building, Blueprint::Warehouse) || Completed(building, Blueprint::Market);
     case Role::Merchant: return Completed(building, Blueprint::Market);
+    case Role::Blacksmith: return Completed(building, Blueprint::Blacksmith) || building.stage != Stage::Complete;
+    case Role::Guard: return Completed(building, Blueprint::Chapel) || Completed(building, Blueprint::Market);
     case Role::Count: return false;
     }
     return false;
@@ -264,8 +363,14 @@ bool CompatibleWorksite(const Building& building, Role role)
 
 bool ValidPlacement(const Placement& placement)
 {
-    return placement.blueprint < Blueprint::Count && placement.material < Material::Count &&
-           (placement.rotation == 0 || placement.rotation == 90 || placement.rotation == 180 || placement.rotation == 270);
+    if (placement.blueprint >= Blueprint::Count || placement.material >= Material::Count || placement.freePlace > 1) {
+        return false;
+    }
+    if (placement.freePlace) {
+        return placement.rotation >= 0 && placement.rotation < 360 &&
+               std::isfinite(placement.worldX) && std::isfinite(placement.worldY);
+    }
+    return placement.rotation == 0 || placement.rotation == 90 || placement.rotation == 180 || placement.rotation == 270;
 }
 
 struct Rectangle { int x{}, y{}, width{}, depth{}; };
@@ -318,6 +423,42 @@ Error CheckTerrain(const Parcel& parcel, const Placement& placement)
     if (!ValidPlacement(placement)) {
         return Error::InvalidArgument;
     }
+    if (placement.freePlace) {
+        const auto box = ComputeFootprintBox(placement);
+        auto checkPoint = [&](Vec2 pt, bool allowRoute) -> Error {
+            const int gx = static_cast<int>(std::floor((pt.x - WorkshopOrigin) / WorkshopTileSize));
+            const int gy = static_cast<int>(std::floor((pt.y - WorkshopOrigin) / WorkshopTileSize));
+            if (gx < 0 || gy < 0 || gx >= parcel.width || gy >= parcel.height) {
+                return Error::OutOfBounds;
+            }
+            const Tile tile = parcel.tiles[static_cast<std::size_t>(gy * GridSize + gx)];
+            if (tile != Tile::Buildable && (!allowRoute || tile != Tile::Route)) {
+                return Error::ProtectedTile;
+            }
+            return Error::None;
+        };
+        if (const auto err = checkPoint(box.center, false); err != Error::None) {
+            return err;
+        }
+        for (std::size_t i = 0; i < 4; ++i) {
+            if (const auto err = checkPoint(box.corners[i], false); err != Error::None) {
+                return err;
+            }
+            const Vec2 mid{
+                (box.corners[i].x + box.corners[(i + 1) % 4].x) * 0.5f,
+                (box.corners[i].y + box.corners[(i + 1) % 4].y) * 0.5f
+            };
+            if (const auto err = checkPoint(mid, false); err != Error::None) {
+                return err;
+            }
+        }
+        if (catalog[Index(placement.blueprint)].access) {
+            if (const auto err = checkPoint(box.frontCenter, true); err != Error::None) {
+                return err;
+            }
+        }
+        return Error::None;
+    }
     const auto footprint = Footprint(placement);
     if (const auto error = CheckRect(parcel, footprint, false); error != Error::None) {
         return error;
@@ -327,6 +468,12 @@ Error CheckTerrain(const Parcel& parcel, const Placement& placement)
 
 bool Conflicts(const Placement& placement, const Placement& other)
 {
+    if (placement.freePlace || other.freePlace) {
+        if (placement.blueprint == Blueprint::Path || other.blueprint == Blueprint::Path) {
+            return BoxesOverlapOBB(ComputeFootprintBox(placement), ComputeFootprintBox(other), -4.f);
+        }
+        return BoxesOverlapOBB(ComputeFootprintBox(placement), ComputeFootprintBox(other), 16.f);
+    }
     const auto a = Footprint(placement);
     const auto b = Footprint(other);
     const bool otherPath = other.blueprint == Blueprint::Path;
@@ -413,26 +560,219 @@ bool HasRecords(const Records& records)
 State NewState(Hour hour, std::uint64_t seed)
 {
     State state{};
+    state.level = 1;
     state.lastHour = hour;
     state.seed = seed;
     state.currentWeek.week = hour / HoursPerWeek;
     const auto previous = state.currentWeek.week;
     state.previousWeek.week = previous ? previous - 1 : 0;
-    state.parcel.width = GridSize;
-    state.parcel.height = GridSize;
-    for (int y = 0; y < GridSize; ++y) {
-        for (int x = 0; x < GridSize; ++x) {
-            const bool boundary = x == 0 || y == 0 || x == GridSize - 1 || y == GridSize - 1;
-            state.parcel.tiles[static_cast<std::size_t>(y * GridSize + x)] =
-                boundary ? Tile::Protected : (y == GridSize / 2 ? Tile::Route : Tile::Buildable);
-        }
-    }
+    ApplyLevelParcel(state.parcel, state.level);
     return state;
 }
 
 const BlueprintDef& GetBlueprint(Blueprint blueprint)
 {
     return blueprint < Blueprint::Count ? catalog[Index(blueprint)] : unknownBlueprint;
+}
+
+std::string_view BlueprintPurpose(Blueprint blueprint)
+{
+    switch (blueprint) {
+    case Blueprint::House:        return "Home for 2 village workers (2 beds).";
+    case Blueprint::Cottage:      return "Thane private cottage with personal chest.";
+    case Blueprint::GuestCottage: return "Thane home with 2 follower guest beds.";
+    case Blueprint::Estate:       return "Spacious Thane estate with 4 follower beds.";
+    case Blueprint::Mansion:      return "Grand 6x6 Thane mansion with 8 follower beds.";
+    case Blueprint::Warehouse:    return "Shared settlement storage & logistics hub.";
+    case Blueprint::Field:        return "Grow and harvest wheat for feed & trade.";
+    case Blueprint::CowPen:       return "Raise dairy cows to produce fresh milk.";
+    case Blueprint::Dairy:        return "Process milk & salt into aged cheese wheels.";
+    case Blueprint::Market:       return "Weekly merchant stall to sell village goods.";
+    case Blueprint::Blacksmith:   return "Enterable smithy (bed + smelter + forge). Owner sells gear (Lv 1-5).";
+    case Blueprint::Chapel:       return "Village temple boosting settler morale.";
+    case Blueprint::Path:         return "Stone walkway connecting village sites.";
+    case Blueprint::Fence:        return "Wood or stone perimeter fencing.";
+    case Blueprint::Garden:       return "Decorative wildflower garden plot.";
+    default:                      return "Settlement structure.";
+    }
+}
+
+const BuildingTierDef& GetBuildingTier(Blueprint blueprint, std::uint8_t tier)
+{
+    if (tier < 1 || tier > MaxBuildingTier) {
+        return unknownTier;
+    }
+    return blueprint == Blueprint::Blacksmith ? blacksmithTiers[tier - 1] : genericTiers[tier - 1];
+}
+
+Result UpgradeBuilding(State& state, Id buildingId)
+{
+    if (const auto error = Unlocked(state); error != Error::None) {
+        return {error};
+    }
+    auto* building = BuildingById(state, buildingId);
+    if (!building) {
+        return {Error::NotFound};
+    }
+    if (building->stage != Stage::Complete) {
+        return {Error::NotReady};
+    }
+    if (building->tier >= MaxBuildingTier) {
+        return {Error::MaxLevel};
+    }
+    const auto nextTier = static_cast<std::uint8_t>(building->tier + 1);
+    const auto& def = GetBuildingTier(building->placement.blueprint, nextTier);
+    if (Available(state, Item::Timber) < def.upgradeCost.timber ||
+        Available(state, Item::Stone) < def.upgradeCost.stone) {
+        return {Error::InsufficientStock};
+    }
+    if (state.treasury < def.upgradeGold) {
+        return {Error::InsufficientGold};
+    }
+    if (!CanIssue(state, 3)) {
+        return {Error::NumericLimit};
+    }
+    Available(state, Item::Timber) -= def.upgradeCost.timber;
+    Available(state, Item::Stone) -= def.upgradeCost.stone;
+    state.treasury -= def.upgradeGold;
+    if (def.upgradeCost.timber) Record(state, Item::Timber, def.upgradeCost.timber, Reason::Expansion);
+    if (def.upgradeCost.stone) Record(state, Item::Stone, def.upgradeCost.stone, Reason::Expansion);
+    if (def.upgradeGold) Record(state, Item::Gold, def.upgradeGold, Reason::Expansion);
+    building->tier = nextTier;
+    return {Error::None, building->id, nextTier};
+}
+
+std::optional<RouteTile> SiteRoute(const Parcel& parcel, const Placement& placement)
+{
+    if (!ValidParcel(parcel) || CheckTerrain(parcel, placement) != Error::None) return {};
+    const auto access = Access(placement, Footprint(placement));
+    const int count = access.width * access.depth;
+    std::optional<RouteTile> nearest;
+    int best = count;
+    for (int i = 0; i < count; ++i) {
+        const int x = access.x + i % access.width;
+        const int y = access.y + i / access.width;
+        if (!IsValeRoute(x,y) || parcel.tiles[static_cast<size_t>(y*GridSize+x)] != Tile::Route) continue;
+        const int distance = std::abs(i - count / 2);
+        if (distance < best) {
+            nearest = RouteTile{x,y};
+            best = distance;
+        }
+    }
+    return nearest;
+}
+
+bool ReserveValeRoutes(State& state)
+{
+    if (state.parcel.width != GridSize || state.parcel.height != GridSize) return false;
+    auto parcel = state.parcel;
+    for (int y = 0; y < GridSize; ++y)
+        for (int x = 0; x < GridSize; ++x)
+            if (IsValeRoute(x,y)) parcel.tiles[static_cast<size_t>(y*GridSize+x)] = Tile::Route;
+    for (const auto& b : state.buildings)
+        if (b.id && CheckTerrain(parcel, b.placement) != Error::None) return false;
+    state.parcel = parcel;
+    return true;
+}
+
+bool ServiceConnected(const Parcel& parcel, const Placement& placement)
+{
+    if (!SiteRoute(parcel, placement)) return false;
+    const auto front = Access(placement, Footprint(placement));
+    for (int y = front.y; y < front.y + front.depth; ++y)
+        for (int x = front.x; x < front.x + front.width; ++x) {
+            if (!IsValeRoute(x, y) || parcel.tiles[static_cast<size_t>(y*GridSize+x)] != Tile::Route)
+                return false;
+        }
+    return true;
+}
+
+const LevelDef& GetLevel(std::uint8_t level)
+{
+    return (level >= 1 && level <= MaxVillageLevel) ? levelCatalog[level - 1] : unknownLevel;
+}
+
+std::uint8_t RequiredLevel(Blueprint blueprint)
+{
+    switch (blueprint) {
+    case Blueprint::House:
+    case Blueprint::Cottage:
+    case Blueprint::Warehouse:
+    case Blueprint::Field:
+    case Blueprint::Path:
+    case Blueprint::Fence:
+    case Blueprint::Garden:
+    case Blueprint::Blacksmith:
+        return 1;
+    case Blueprint::CowPen:
+    case Blueprint::Dairy:
+    case Blueprint::Market:
+        return 2;
+    case Blueprint::GuestCottage:
+    case Blueprint::Chapel:
+        return 3;
+    case Blueprint::Estate:
+        return 4;
+    case Blueprint::Mansion:
+        return 5;
+    default:
+        return MaxVillageLevel;
+    }
+}
+
+UpgradeCheck CheckUpgrade(const State& state)
+{
+    if (const auto error = Unlocked(state); error != Error::None) {
+        return {error};
+    }
+    if (state.level >= MaxVillageLevel) {
+        return {Error::MaxLevel, MaxVillageLevel};
+    }
+    const std::uint8_t nextLevel = static_cast<std::uint8_t>(state.level + 1);
+    const auto& next = GetLevel(nextLevel);
+    const auto workers = static_cast<std::uint8_t>(ActiveWorkerCount(state));
+    const bool bMet = UpgradeBuildingsMet(state, nextLevel);
+    const Quantity goldNeeded = next.upgradeGold > state.treasury ? next.upgradeGold - state.treasury : 0;
+    const std::uint8_t workersNeeded = next.reqWorkers > workers ? static_cast<std::uint8_t>(next.reqWorkers - workers) : 0;
+    const Quantity salesNeeded = next.reqSales > state.lifetimeSales ? next.reqSales - state.lifetimeSales : 0;
+    Error err = Error::None;
+    if (!bMet || workersNeeded > 0 || salesNeeded > 0) {
+        err = Error::NotReady;
+    } else if (goldNeeded > 0) {
+        err = Error::InsufficientGold;
+    }
+    return {err, nextLevel, goldNeeded, workersNeeded, salesNeeded, bMet};
+}
+
+Result UpgradeVillage(State& state, bool freeSandbox)
+{
+    if (const auto error = Unlocked(state); error != Error::None) {
+        return {error};
+    }
+    if (state.level >= MaxVillageLevel) {
+        return {Error::MaxLevel};
+    }
+    const std::uint8_t nextLevel = static_cast<std::uint8_t>(state.level + 1);
+    const auto& next = GetLevel(nextLevel);
+    auto expanded = state.parcel;
+    ApplyLevelParcel(expanded, nextLevel);
+    for (const auto& building : state.buildings)
+        if (building.id && CheckTerrain(expanded, building.placement) != Error::None)
+            return {Error::ProtectedTile};
+    if (!freeSandbox) {
+        const auto check = CheckUpgrade(state);
+        if (!check) {
+            return {check.error};
+        }
+        if (!CanIssue(state)) {
+            return {Error::NumericLimit};
+        }
+        state.treasury -= next.upgradeGold;
+        Record(state, Item::Gold, next.upgradeGold, Reason::Expansion);
+    }
+    state.level = nextLevel;
+    state.parcel = expanded;
+    return {Error::None, state.level, freeSandbox ? 0 : next.upgradeGold};
 }
 
 StockCount Stock(const State& state, Item item)
@@ -619,8 +959,13 @@ PlacementQuote QuotePlacement(const State& state, const Placement& placement)
     const auto stone = Available(state, Item::Stone);
     const Cost missing{cost.timber > timber ? cost.timber - timber : 0,
                        cost.stone > stone ? cost.stone - stone : 0};
+    if (RequiredLevel(placement.blueprint) > state.level) {
+        return {Error::LevelLocked, cost, missing};
+    }
     auto error = CheckPlacement(state, placement);
-    if (error == Error::None && Find(state.buildings, 0) == state.buildings.end()) {
+    if (error == Error::None &&
+        (ActiveBuildingCount(state) >= GetLevel(state.level).maxBuildings ||
+         Find(state.buildings, 0) == state.buildings.end())) {
         error = Error::NoSlot;
     }
     if (error == Error::None && (missing.timber || missing.stone)) {
@@ -629,13 +974,13 @@ PlacementQuote QuotePlacement(const State& state, const Placement& placement)
     return {error, cost, missing};
 }
 
-Result CommitPlacement(State& state, const Placement& placement)
+Result CommitPlacement(State& state, const Placement& placement, bool instant)
 {
     const auto quote = QuotePlacement(state, placement);
     if (!quote) {
         return {quote.error};
     }
-    if (!CanIssue(state)) {
+    if (!CanIssue(state, instant ? 3 : 1)) {
         return {Error::NumericLimit};
     }
     const auto building = Find(state.buildings, 0);
@@ -646,6 +991,13 @@ Result CommitPlacement(State& state, const Placement& placement)
     building->id = id;
     building->placement = placement;
     building->priority = 1;
+    building->tier = 1;
+    if (instant) {
+        building->stage = Stage::Complete;
+        building->progress = 0;
+        if (quote.cost.timber) Record(state, Item::Timber, quote.cost.timber, Reason::Construction);
+        if (quote.cost.stone) Record(state, Item::Stone, quote.cost.stone, Reason::Construction);
+    }
     return {Error::None, id};
 }
 
@@ -738,7 +1090,9 @@ Result QuoteMove(const State& state, Id buildingId, const Placement& placement)
 
 std::string PreviewGrid(const State& state, const Placement& placement, Id moving)
 {
-    if (!ValidPlacement(placement) || !ValidParcel(state.parcel)) {
+    if (!ValidPlacement(placement) || !ValidParcel(state.parcel) ||
+        placement.x < 0 || placement.y < 0 || placement.x >= state.parcel.width ||
+        placement.y >= state.parcel.height) {
         return {};
     }
     const auto footprint = Footprint(placement);
@@ -883,6 +1237,10 @@ Candidate GetCandidate(const State& state, unsigned candidateIndex)
         "Ashford", "Birchvale", "Coldstream", "Dawnbrook", "Eastmere", "Foxglade", "Grayford", "Hillgrove",
         "Ironbeck", "Juniper", "Keenbrook", "Longbarrow", "Mossfield", "Northfen", "Oakrest", "Pineward"
     };
+    constexpr std::array<std::string_view, 8> portraits{
+        "Imperial Female", "Imperial Male", "Nord Female", "Nord Male",
+        "Redguard Female", "Redguard Male", "Wood Elf Female", "Wood Elf Male"
+    };
     if (candidateIndex >= CandidateCount) {
         return {};
     }
@@ -891,8 +1249,53 @@ Candidate GetCandidate(const State& state, unsigned candidateIndex)
     std::string name(given[(seed + candidateIndex) % given.size()]);
     name += ' ';
     name += family[key % family.size()];
-    return {std::move(name), static_cast<unsigned>((key >> 16U) % 4), 1U + static_cast<unsigned>((key >> 24U) % 3),
-            static_cast<Role>((key >> 32U) % Index(Role::Count))};
+    const unsigned appearance = static_cast<unsigned>((key >> 16U) % portraits.size());
+    const unsigned skill = 1U + static_cast<unsigned>((key >> 24U) % 3);
+    const Role role = static_cast<Role>((key >> 32U) % Index(Role::Count));
+    unsigned craft = 18U + static_cast<unsigned>((key >> 40U) % 20) + skill * 4U;
+    unsigned combat = 18U + static_cast<unsigned>((key >> 48U) % 20) + skill * 4U;
+    unsigned farm = 18U + static_cast<unsigned>((key >> 56U) % 20) + skill * 4U;
+    std::string_view pitch = "\"My Thane, I need a roof over my head. Give me a bed in Birchwater and I will earn my keep.\"";
+    switch (role) {
+    case Role::Blacksmith:
+        craft += 22;
+        pitch = "\"My Thane, I've traveled far looking for a home and an anvil. Give me shelter and I'll forge steel for Birchwater.\"";
+        break;
+    case Role::Guard:
+        combat += 24;
+        pitch = "\"Thane, I need a steady home. Give me a bed here and I'll stand watch over your village day and night.\"";
+        break;
+    case Role::Builder:
+        craft += 18;
+        pitch = "\"Looking for honest work and a warm bed, Thane. I know timber and stone well—let me build up Birchwater.\"";
+        break;
+    case Role::Farmer:
+        farm += 22;
+        pitch = "\"My old homestead failed, Thane. Give me a house and a field here, and I'll keep the granaries full.\"";
+        break;
+    case Role::Herder:
+        farm += 20;
+        pitch = "\"I've tended cattle across Whiterun Hold, Thane. All I ask is a home and a pen to care for.\"";
+        break;
+    case Role::DairyWorker:
+        craft += 14;
+        farm += 12;
+        pitch = "\"Give me a bed and a dairy bench, Thane. I'll turn fresh milk into fine cheese wheels for market day.\"";
+        break;
+    case Role::Hauler:
+        craft += 10;
+        combat += 10;
+        pitch = "\"I've got a strong back and nowhere to settle, Thane. Let me haul supplies and keep your workshops moving.\"";
+        break;
+    case Role::Merchant:
+        craft += 12;
+        farm += 10;
+        pitch = "\"I know fair prices and honest trade, Thane. Give me a home in Birchwater and I'll handle your market stalls.\"";
+        break;
+    default:
+        break;
+    }
+    return {std::move(name), appearance, skill, role, craft, combat, farm, portraits[appearance], pitch};
 }
 
 Result Recruit(State& state, unsigned candidateIndex, Id home, Role role)
@@ -912,6 +1315,9 @@ Result Recruit(State& state, unsigned candidateIndex, Id home, Role role)
     if (bed < 0) {
         return {Error::NoBed};
     }
+    if (ActiveWorkerCount(state) >= GetLevel(state.level).maxWorkers) {
+        return {Error::NoSlot};
+    }
     const auto worker = Find(state.workers, 0);
     if (worker == state.workers.end()) {
         return {Error::NoSlot};
@@ -925,6 +1331,11 @@ Result Recruit(State& state, unsigned candidateIndex, Id home, Role role)
     const auto id = Issue(state);
     *worker = {id, home, 0, 0, static_cast<std::uint8_t>(candidateIndex), static_cast<std::uint8_t>(bed), role, 8, 100, 1};
     return {Error::None, id};
+}
+
+bool CanAssignWorksite(const Building& site, Role role)
+{
+    return site.id && CompatibleWorksite(site, role);
 }
 
 Result AssignWorker(State& state, Id workerId, Id home, Role role, Id worksite, unsigned shiftStart)
@@ -948,8 +1359,13 @@ Result AssignWorker(State& state, Id workerId, Id home, Role role, Id worksite, 
     }
     if (worksite) {
         const auto* building = BuildingById(state, worksite);
-        if (!building || !CompatibleWorksite(*building, role)) {
+        if (!building || !CanAssignWorksite(*building, role)) {
             return {Error::WrongBuilding};
+        }
+    }
+    for (auto& b : state.buildings) {
+        if (b.id && b.ownerWorkerId == workerId) {
+            b.ownerWorkerId = 0;
         }
     }
     worker->home = home;
@@ -957,6 +1373,12 @@ Result AssignWorker(State& state, Id workerId, Id home, Role role, Id worksite, 
     worker->role = role;
     worker->worksite = worksite;
     worker->shiftStart = static_cast<std::uint8_t>(shiftStart);
+    if (worksite) {
+        if (auto* site = BuildingById(state, worksite); site && site->stage == Stage::Complete &&
+            site->placement.blueprint == Blueprint::Blacksmith && role == Role::Blacksmith) {
+            site->ownerWorkerId = workerId;
+        }
+    }
     return {Error::None, workerId};
 }
 
@@ -971,6 +1393,11 @@ Result DismissWorker(State& state, Id workerId)
     }
     if (!CanAdd(state.formerWorkerArrears, worker->arrears)) {
         return {Error::NumericLimit};
+    }
+    for (auto& b : state.buildings) {
+        if (b.id && b.ownerWorkerId == workerId) {
+            b.ownerWorkerId = 0;
+        }
     }
     state.formerWorkerArrears += worker->arrears;
     *worker = {};
@@ -1230,11 +1657,14 @@ void UpdateBuyer(State& state)
     if (state.visitor.id && state.visitor.week == week) {
         return;
     }
+    const auto& lvl = GetLevel(state.level);
     const auto roll = Mix(state.seed ^ Mix(week + 0x9E3779B97F4A7C15ULL));
     const Hour open = week * HoursPerWeek + 5 * HoursPerDay + roll % 18;
-    const Quantity price = 30 + ((roll >> 8U) % 20);
-    const Quantity demand = 6 + ((roll >> 16U) % 7);
-    const Quantity budget = price * (demand - ((roll >> 24U) % 3));
+    const Quantity basePrice = 30 + ((roll >> 8U) % 20);
+    const Quantity price = basePrice + (basePrice * lvl.priceBonusPct) / 100;
+    const Quantity demand = 6 + static_cast<Quantity>(state.level) * 3 + ((roll >> 16U) % 7);
+    const Quantity rawBudget = price * (demand - ((roll >> 24U) % 3));
+    const Quantity budget = std::min(rawBudget, lvl.buyerBudgetCap);
     state.visitor = {Issue(state), Issue(state), week, open, open + 24, demand, budget, price, 0, 0};
 }
 
@@ -1265,6 +1695,36 @@ void DailyWork(State& state)
 {
     const auto day = state.lastHour / HoursPerDay;
     for (auto& building : state.buildings) {
+        if (Completed(building, Blueprint::Blacksmith)) {
+            const Worker* owner = building.ownerWorkerId ? WorkerById(state, building.ownerWorkerId) : nullptr;
+            if (!owner || !owner->present || owner->role != Role::Blacksmith) {
+                owner = nullptr;
+                for (const auto& w : state.workers) {
+                    if (w.id && w.present && w.role == Role::Blacksmith &&
+                        (w.worksite == 0 || w.worksite == building.id)) {
+                        const bool ownsOther = std::any_of(state.buildings.begin(), state.buildings.end(),
+                            [&](const Building& other) { return other.id && other.id != building.id && other.ownerWorkerId == w.id; });
+                        if (!ownsOther) {
+                            building.ownerWorkerId = w.id;
+                            owner = &w;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (owner) {
+                const auto& tierDef = GetBuildingTier(Blueprint::Blacksmith, building.tier);
+                const auto cand = GetCandidate(state, owner->candidate);
+                const Quantity income = tierDef.dailyIncome + static_cast<Quantity>(cand.skill) * 5;
+                if (CanAdd(state.treasury, income) && CanIssue(state)) {
+                    state.treasury += income;
+                    building.lifetimeRevenue = SaturatingSum(building.lifetimeRevenue, income);
+                    state.lifetimeSales = SaturatingSum(state.lifetimeSales, income);
+                    Record(state, Item::Gold, income, Reason::Sale);
+                }
+            }
+            continue;
+        }
         if (!Completed(building, Blueprint::CowPen)) {
             continue;
         }
@@ -1309,12 +1769,14 @@ bool WorkingShift(const Worker& worker, Hour hour)
 std::array<Task, 2> TasksFor(Role role)
 {
     switch (role) {
-    case Role::Builder: return {Task::Construct, Task::Count};
+    case Role::Builder:
+    case Role::Blacksmith: return {Task::Construct, Task::Count};
     case Role::Farmer: return {Task::Harvest, Task::Plant};
     case Role::Herder: return {Task::Care, Task::Milk};
     case Role::DairyWorker: return {Task::ProcessDairy, Task::Count};
     case Role::Hauler: return {Task::HaulMilk, Task::HaulCheese};
     case Role::Merchant:
+    case Role::Guard:
     case Role::Count: return {Task::Count, Task::Count};
     }
     return {Task::Count, Task::Count};
@@ -1426,6 +1888,25 @@ void Tick(State& state)
     AutomaticTrade(state);
 }
 } // namespace
+
+Result HelpBuild(State& state, Id buildingId)
+{
+    if (const auto error = Unlocked(state); error != Error::None) {
+        return {error};
+    }
+    auto* building = BuildingById(state, buildingId);
+    if (!building) {
+        return {Error::NotFound};
+    }
+    if (building->stage == Stage::Complete) {
+        return {Error::NotReady};
+    }
+    const auto err = Work(state, Task::Construct, *building, false);
+    if (err != Error::None) {
+        return {err};
+    }
+    return {Error::None, building->id, static_cast<Quantity>(building->stage)};
+}
 
 Result StartManualWork(State& state, Task task, Id target)
 {
@@ -1576,6 +2057,7 @@ Result SellCheese(State& state, Id offer, Quantity quantity)
     auto& stock = UsesLogistics(state) ? state.readyCheese : Available(state, Item::Cheese);
     stock -= quantity;
     state.treasury += quote.gold;
+    state.lifetimeSales = SaturatingSum(state.lifetimeSales, quote.gold);
     state.visitor.sold += quantity;
     state.visitor.budget -= quote.gold;
     state.visitor.offerId = Issue(state);
@@ -1689,11 +2171,23 @@ bool ValidVisitor(const State& state)
     }
     const auto roll = Mix(state.seed ^ Mix(buyer.week + 0x9E3779B97F4A7C15ULL));
     const auto open = buyer.week * HoursPerWeek + 5 * HoursPerDay + roll % 18;
-    const Quantity price = 30 + ((roll >> 8U) % 20);
-    const Quantity demand = 6 + ((roll >> 16U) % 7);
-    const Quantity funded = demand - ((roll >> 24U) % 3);
-    return buyer.openHour == open && buyer.closeHour == open + 24 && buyer.price == price &&
-           buyer.demand == demand && buyer.sold <= funded && buyer.budget == (funded - buyer.sold) * price;
+    if (buyer.openHour != open || buyer.closeHour != open + 24) {
+        return false;
+    }
+    for (std::uint8_t lv = 1; lv <= state.level && lv <= MaxVillageLevel; ++lv) {
+        const auto& lvl = GetLevel(lv);
+        const Quantity basePrice = 30 + ((roll >> 8U) % 20);
+        const Quantity price = basePrice + (basePrice * lvl.priceBonusPct) / 100;
+        const Quantity demand = 6 + static_cast<Quantity>(lv) * 3 + ((roll >> 16U) % 7);
+        const Quantity rawBudget = price * (demand - ((roll >> 24U) % 3));
+        const Quantity initialBudget = std::min(rawBudget, lvl.buyerBudgetCap);
+        const Quantity spent = buyer.sold * price;
+        if (buyer.price == price && buyer.demand == demand && buyer.sold <= demand &&
+            spent <= initialBudget && buyer.budget == initialBudget - spent) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool ValidBuilding(const State& state, const Building& building, SavedIds& ids)
@@ -1701,7 +2195,11 @@ bool ValidBuilding(const State& state, const Building& building, SavedIds& ids)
     if (const auto error = CheckTerrain(state.parcel, building.placement); error != Error::None) {
         return false;
     }
+    const bool missingOwner = building.ownerWorkerId &&
+        std::none_of(state.workers.begin(), state.workers.end(),
+            [&](const Worker& w) { return w.id == building.ownerWorkerId; });
     if (building.stage > Stage::Complete || building.priority > MaximumPriority ||
+        building.tier < 1 || building.tier > MaxBuildingTier || missingOwner ||
         (building.stage == Stage::Complete ? building.progress != 0 : building.progress >= WorkHours(building))) {
         return false;
     }
@@ -1811,7 +2309,8 @@ bool ValidManual(const State& state)
 
 bool Validate(const State& state)
 {
-    if (state.version != StateVersion || state.claimed > 1 || state.lastHour > LatestHour || !state.nextId ||
+    if (state.version != StateVersion || state.claimed > 1 || state.level < 1 || state.level > MaxVillageLevel ||
+        state.lastHour > LatestHour || !state.nextId ||
         !ValidStoredName(state.name, state.claimed != 0) || !ValidParcel(state.parcel) || !ValidPolicy(state.policy) ||
         state.available[Index(Item::Gold)] || state.ledgerCursor >= state.ledger.size()) {
         return false;
@@ -1821,7 +2320,7 @@ bool Validate(const State& state)
         state.currentWeek.capped > 1 || state.previousWeek.capped > 1 || !ValidVisitor(state)) {
         return false;
     }
-    if (!state.claimed && (state.treasury || state.formerWorkerArrears || state.playerHome || state.manual.target ||
+    if (!state.claimed && (state.level != 1 || state.lifetimeSales || state.treasury || state.formerWorkerArrears || state.playerHome || state.manual.target ||
                           state.visitor.id || state.stagedMilk || state.readyCheese || HasRecords(state.buildings) ||
                           HasRecords(state.workers) || HasRecords(state.shipments) || HasRecords(state.ledger) ||
                           std::any_of(state.available.begin(), state.available.end(), [](Quantity amount) { return amount != 0; }))) {
@@ -1904,7 +2403,7 @@ bool Validate(const State& state)
     }
     for (const auto& entry : state.ledger) {
         if (entry.id && (!ids.Add(entry.id, state.nextId) || !ValidItem(entry.item) || !entry.amount ||
-                         entry.reason > Reason::StarterGrant || entry.hour > state.lastHour)) {
+                         entry.reason > Reason::Expansion || entry.hour > state.lastHour)) {
             return false;
         }
     }
@@ -1915,7 +2414,9 @@ std::string GetSummary(const State& state)
 {
     std::ostringstream out;
     if (state.claimed) {
-        out << state.name.data();
+        const auto& lvl = GetLevel(state.level);
+        out << state.name.data() << " (Lv " << static_cast<unsigned>(state.level) << '/'
+            << static_cast<unsigned>(MaxVillageLevel) << ' ' << lvl.name << ')';
     } else {
         out << "Unclaimed settlement";
     }
@@ -2007,7 +2508,7 @@ std::string_view Name(Item item)
 
 std::string_view Name(Role role)
 {
-    constexpr std::array names{"Builder", "Farmer", "Herder", "Dairy artisan", "Hauler", "Merchant"};
+    constexpr std::array names{"Builder", "Farmer", "Herder", "Dairy artisan", "Hauler", "Merchant", "Blacksmith", "Guard"};
     return Index(role) < names.size() ? names[Index(role)] : "Unknown role";
 }
 
@@ -2058,6 +2559,8 @@ std::string_view ErrorText(Error error)
     case Error::UnexpectedInventory: return "The player inventory change requires reconciliation.";
     case Error::PartialExchange: return "Only the observed portion of the exchange was applied.";
     case Error::ClockRegressed: return "The game clock is behind the simulation cursor.";
+    case Error::LevelLocked: return "Expand the village to a higher level to unlock this blueprint.";
+    case Error::MaxLevel: return "The village is already at maximum level.";
     }
     return "Unknown error.";
 }

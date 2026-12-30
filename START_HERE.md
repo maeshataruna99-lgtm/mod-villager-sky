@@ -28,8 +28,16 @@ python -m unittest discover -s tests -v
 python tools/valley.py "<path-to-Skyrim.esm>" out/VillageFactory-v1/VillageFactory.esp
 ```
 
+If only the navigation generator changed, rebuild directly from the existing
+Village Factory ESP. Existing terrain and record IDs are preserved.
+
+```powershell
+$esp = "out/VillageFactory-v1/VillageFactory.esp"
+python -B tools/valley.py --from-valley $esp $esp
+```
+
 ## 4. Owner In-Game Testing
-1. Copy `out/VillageFactory-v1/VillageFactory.esp` and `out/VillageFactory-v1/SKSE/Plugins/VillageFactory.dll` into your mod manager staging folder (or test profile).
-2. Enable `VillageFactory.esp` and launch Skyrim via `skse64_loader.exe`.
-3. Press **F7** in-game to open the Birchwater Vale board.
+1. Build the FOMOD archive with `python -B tools/build_installer.py`. In the mod manager, install `out/VillageFactory-v1.0.0-FOMOD.zip` as a local mod archive.
+2. Enable `VillageFactory.esp` after its masters `Skyrim.esm` and `HearthFires.esm`. Launch through SKSE 2.3.1 for Steam Skyrim 1.7.104.0. Keep the matching `versionlib-1-7-104-0.bin` from Address Library under `Data/SKSE/Plugins` and the Microsoft Visual C++ x64 Redistributable installed.
+3. Press **F6** for direct travel and **F7** for the Birchwater Vale board. Follow the [in-game checklist](IN_GAME_CHECKLIST.md).
 4. Check `Documents\My Games\Skyrim Special Edition\SKSE\VillageFactory.log` (and `skse64.log`) for structured startup, load/save, planner, and error logs.

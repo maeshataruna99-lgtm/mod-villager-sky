@@ -20,29 +20,32 @@ inline constexpr Quantity CowPrice = 75;
 inline constexpr Quantity DailyWage = 20;
 inline constexpr std::size_t MaxBuildings = 128;
 inline constexpr std::size_t MaxWorkers = 12;
+inline constexpr std::uint8_t MaxVillageLevel = 5;
+inline constexpr std::uint8_t MaxBuildingTier = 5;
 
 enum class Error : std::uint8_t {
     None, InvalidArgument, NotClaimed, AlreadyClaimed, PendingExchange,
     InsufficientStock, InsufficientGold, InsufficientPlayerItems, NumericLimit,
     OutOfBounds, ProtectedTile, Occupied, NoSlot, NotFound, Busy, WrongBuilding,
     NoBed, AlreadyRecruited, NotReady, NoVisitor, StaleOffer, OfferLimit,
-    UnexpectedInventory, PartialExchange, ClockRegressed
+    UnexpectedInventory, PartialExchange, ClockRegressed, LevelLocked, MaxLevel
 };
 enum class Item : std::uint8_t { Gold, Timber, Stone, Wheat, Salt, Cheese, Milk, Count };
 enum class Direction : std::uint8_t { Deposit, Withdraw };
 enum class Blueprint : std::uint8_t {
     House, Chapel, Mansion, Cottage, GuestCottage, Estate, Warehouse, Field,
-    CowPen, Dairy, Market, Path, Fence, Garden, Count
+    CowPen, Dairy, Market, Path, Fence, Garden, Blacksmith, Count
 };
 enum class Material : std::uint8_t { Wood, Stone, Count };
 enum class Tile : std::uint8_t { Buildable, Protected, Route, Count };
 enum class Stage : std::uint8_t { Survey, Foundation, Frame, Walls, Roof, Interior, Complete };
-enum class Role : std::uint8_t { Builder, Farmer, Herder, DairyWorker, Hauler, Merchant, Count };
+enum class Role : std::uint8_t { Builder, Farmer, Herder, DairyWorker, Hauler, Merchant, Blacksmith, Guard, Count };
 enum class Task : std::uint8_t { Construct, Plant, Harvest, Care, Milk, ProcessDairy, HaulMilk, HaulCheese, Count };
 enum class Exchange : std::uint8_t { None, Deposit, Withdraw, Claim };
 enum class Reason : std::uint8_t {
     Deed, Deposit, Withdraw, Construction, Salvage, CowPurchase, Planting,
-    Harvest, Feed, Milk, DairyInput, Aging, Food, Wage, Sale, StarterGrant
+    Harvest, Feed, Milk, DairyInput, Aging, Food, Wage, Sale, StarterGrant,
+    Expansion
 };
 
 inline constexpr std::size_t ItemCount = static_cast<std::size_t>(Item::Count);
@@ -64,8 +67,11 @@ struct Placement {
     Blueprint blueprint{};
     int x{};
     int y{};
-    int rotation{};
+    int rotation{}; // 0/90/180/270 for grid-snap; 0..359 for freePlace
     Material material{};
+    std::uint8_t freePlace{}; // 0 = Grid-Snap pattern, 1 = Free Building
+    float worldX{};
+    float worldY{};
 };
 struct Cost { Quantity timber{}, stone{}; };
 struct BlueprintDef {
@@ -94,12 +100,23 @@ struct Cow {
 };
 struct AgingBatch { Id id{}; Hour dueHour{}; };
 struct DairyBatch { Id id{}; std::uint8_t remaining{}; };
+struct BuildingTierDef {
+    std::uint8_t tier{};
+    std::string_view title;
+    std::string_view wares;
+    Quantity dailyIncome{};
+    Cost upgradeCost{};
+    Quantity upgradeGold{};
+};
 struct Building {
     Id id{};
     Placement placement{};
     Stage stage{};
     std::uint8_t progress{};
     std::uint8_t priority{};
+    std::uint8_t tier{1};
+    Id ownerWorkerId{};
+    Quantity lifetimeRevenue{};
     Hour harvestHour{};
     std::array<Cow, 2> cows{};
     DairyBatch dairy{};
@@ -107,9 +124,14 @@ struct Building {
 };
 struct Candidate {
     std::string name;
-    unsigned appearance{}; // Index in the adapter's audited template pool.
+    unsigned appearance{}; // Index 0..7 in VF_Resident00..07 audited template pool.
     unsigned skill{};
     Role role{};
+    unsigned craftStat{};
+    unsigned combatStat{};
+    unsigned farmStat{};
+    std::string_view portraitLabel{};
+    std::string_view pitch{};
 };
 struct Worker {
     Id id{};
@@ -169,9 +191,33 @@ struct WeeklyReport {
 };
 struct LedgerEntry { Id id{}; Hour hour{}; Quantity amount{}; Item item{}; Reason reason{}; };
 
+struct LevelDef {
+    std::uint8_t level{};
+    std::string_view name;
+    int minCoord{};
+    int maxCoord{};
+    std::uint8_t maxBuildings{};
+    std::uint8_t maxWorkers{};
+    Quantity buyerBudgetCap{};
+    unsigned priceBonusPct{};
+    Quantity upgradeGold{};
+    std::uint8_t reqWorkers{};
+    Quantity reqSales{};
+};
+struct UpgradeCheck {
+    Error error{};
+    std::uint8_t nextLevel{};
+    Quantity goldNeeded{};
+    std::uint8_t workersNeeded{};
+    Quantity salesNeeded{};
+    bool buildingsMet{};
+    [[nodiscard]] explicit operator bool() const { return error == Error::None; }
+};
+
 struct State {
     std::uint32_t version{StateVersion};
     std::uint8_t claimed{};
+    std::uint8_t level{1};
     Hour lastHour{};
     std::uint64_t seed{1};
     Id nextId{1};
@@ -179,6 +225,7 @@ struct State {
     Parcel parcel{};
     ItemCounts available{}; // Gold is tracked in treasury.
     Quantity treasury{};
+    Quantity lifetimeSales{};
     Quantity formerWorkerArrears{};
     Id playerHome{};
     Policy policy{};
@@ -211,10 +258,18 @@ struct AdvanceResult { Error error{}; unsigned processed{}; Hour remaining{}; };
 
 [[nodiscard]] StockCount Stock(const State& state, Item item);
 [[nodiscard]] const BlueprintDef& GetBlueprint(Blueprint blueprint);
+[[nodiscard]] std::string_view BlueprintPurpose(Blueprint blueprint);
+[[nodiscard]] const BuildingTierDef& GetBuildingTier(Blueprint blueprint, std::uint8_t tier);
+[[nodiscard]] Result UpgradeBuilding(State& state, Id buildingId);
+[[nodiscard]] Result HelpBuild(State& state, Id buildingId);
+[[nodiscard]] const LevelDef& GetLevel(std::uint8_t level);
+[[nodiscard]] std::uint8_t RequiredLevel(Blueprint blueprint);
+[[nodiscard]] UpgradeCheck CheckUpgrade(const State& state);
+[[nodiscard]] Result UpgradeVillage(State& state, bool freeSandbox = false);
 [[nodiscard]] PlacementQuote QuotePlacement(const State& state, const Placement& placement);
 [[nodiscard]] Result QuoteMove(const State& state, Id building, const Placement& placement);
 [[nodiscard]] std::string PreviewGrid(const State& state, const Placement& placement, Id moving = 0);
-[[nodiscard]] Result CommitPlacement(State& state, const Placement& placement);
+[[nodiscard]] Result CommitPlacement(State& state, const Placement& placement, bool instant = false);
 [[nodiscard]] Result MoveBuilding(State& state, Id building, const Placement& placement);
 [[nodiscard]] Result CancelConstruction(State& state, Id building);
 [[nodiscard]] Result DemolishBuilding(State& state, Id building);
@@ -224,6 +279,7 @@ struct AdvanceResult { Error error{}; unsigned processed{}; Hour remaining{}; };
 [[nodiscard]] Candidate GetCandidate(const State& state, unsigned candidateIndex);
 [[nodiscard]] Result Recruit(State& state, unsigned candidateIndex, Id home, Role role);
 [[nodiscard]] Result AssignWorker(State& state, Id worker, Id home, Role role, Id worksite = 0, unsigned shiftStart = 8);
+[[nodiscard]] bool CanAssignWorksite(const Building& site, Role role);
 [[nodiscard]] Result DismissWorker(State& state, Id worker);
 [[nodiscard]] Result SetWorkerPresent(State& state, Id worker, bool present);
 
