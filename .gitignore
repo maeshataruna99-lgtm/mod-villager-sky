@@ -1,0 +1,36 @@
+# Keep game assets, local game data, credentials and artifacts outside source.
+*.ess
+*.skse
+*.bsa
+*.ba2
+*.nif
+*.dds
+*.hkx
+*.wav
+*.fuz
+*.lip
+*.swf
+SkyrimSE.exe
+skse64_loader.exe
+Skyrim.esm
+Update.esm
+Dawnguard.esm
+HearthFires.esm
+Dragonborn.esm
+Data/
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+*.key
+*.user
+*.suo
+.vs/
+build/
+out/
+.vscode/.ropeproject/
+__pycache__/
+*.pyc
+.codex-local/
+# Do NOT ignore .codex project config, agent roles or task state.

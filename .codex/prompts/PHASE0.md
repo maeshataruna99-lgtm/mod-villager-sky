@@ -1,0 +1,2 @@
+# Direct Mod Development Kickoff
+Read AGENTS.md and START_HERE.md. Focus directly on implementing the mod to completion—no Windows Sandbox, no multi-phase stop gates, and no multi-file status bureaucracy. Verify changes with `tools/run-tests.ps1` (pure C++ simulation tests + Python ESP tests) and `tools/build-v1.ps1` (clean Release DLL link). Keep structured SKSE logging clear so the owner can test in-game directly from `out/VillageFactory-v1/`.

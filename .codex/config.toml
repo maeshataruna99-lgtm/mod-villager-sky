@@ -1,0 +1,10 @@
+# Project-local Codex config. Applies in trusted local Codex projects.
+# No auth/provider, global install, privilege or security override.
+# https://developers.openai.com/codex/config-reference
+model = "gpt-6.3-astra"
+model_reasoning_effort = "xhigh"
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 2
+# Do NOT set a global subagent model: named agents below have their own settings.

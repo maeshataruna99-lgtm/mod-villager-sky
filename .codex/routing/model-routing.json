@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "note": "Project policy consumed by AGENTS.md and launcher; not a built-in Codex config file. Role configs are actual .codex/agents TOML files. Phase model changes apply on new CLI sessions only.",
+  "phases": {
+    "P0": {
+      "name": "Technical Feasibility",
+      "model": "gpt-6.3-astra",
+      "reasoning_effort": "xhigh"
+    },
+    "P1": {
+      "name": "Land and Build Mode",
+      "model": "gpt-6.3-astra",
+      "reasoning_effort": "xhigh"
+    },
+    "P2": {
+      "name": "Storage and Construction",
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high"
+    },
+    "P3": {
+      "name": "NPC and Farming",
+      "model": "gpt-6.3-astra",
+      "reasoning_effort": "high"
+    },
+    "P4": {
+      "name": "Factory and Economy",
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high"
+    },
+    "P5": {
+      "name": "Village Simulation",
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high"
+    },
+    "P6": {
+      "name": "Expansion and Compatibility",
+      "model": "gpt-6.3-astra",
+      "reasoning_effort": "xhigh"
+    },
+    "P7": {
+      "name": "Build/Housing Polish",
+      "model": "gpt-6.3-astra",
+      "reasoning_effort": "high"
+    },
+    "P8": {
+      "name": "Testing and Release",
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high"
+    }
+  },
+  "roles": {
+    "vf_native": {
+      "model": "gpt-6.3-astra",
+      "reasoning_effort": "xhigh",
+      "config": ".codex/agents/vf_native.toml"
+    },
+    "vf_review": {
+      "model": "gpt-6.3-astra",
+      "reasoning_effort": "high",
+      "config": ".codex/agents/vf_review.toml"
+    },
+    "vf_implementation": {
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high",
+      "config": ".codex/agents/vf_implementation.toml"
+    },
+    "vf_visual": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "high",
+      "config": ".codex/agents/vf_visual.toml"
+    },
+    "vf_docs": {
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "config": ".codex/agents/vf_docs.toml"
+    }
+  },
+  "task_routes": {
+    "VF001": {
+      "lead": "vf_native",
+      "support": [
+        "vf_docs"
+      ],
+      "scope": "Owner-approved read-only runtime inspection; documentation support only."
+    },
+    "VF002": {
+      "lead": "vf_native",
+      "support": [
+        "vf_docs"
+      ],
+      "scope": "Dependency/version/license validation; do not install."
+    },
+    "VF003": {
+      "lead": "vf_native",
+      "support": [
+        "vf_review"
+      ],
+      "scope": "Native startup/version fence, build and actual load evidence."
+    },
+    "VF004": {
+      "lead": "vf_native",
+      "support": [
+        "vf_visual"
+      ],
+      "scope": "CK candidate terrain and existing access/navmesh evidence."
+    },
+    "VF005": {
+      "lead": "vf_native",
+      "support": [
+        "vf_visual",
+        "vf_docs"
+      ],
+      "scope": "Verified local vanilla record keys, bounds and asset checklist; serial support."
+    },
+    "VF006": {
+      "lead": "vf_native",
+      "support": [
+        "vf_review"
+      ],
+      "scope": "Reference placement/persistence and lifecycle."
+    },
+    "VF007": {
+      "lead": "vf_native",
+      "support": [
+        "vf_visual"
+      ],
+      "scope": "Pathing tests and authored navigation evidence."
+    },
+    "VF008": {
+      "lead": "vf_native",
+      "support": [
+        "vf_visual"
+      ],
+      "scope": "Vanilla idle/furniture verification, cancel/restore."
+    },
+    "VF009": {
+      "lead": "vf_native",
+      "support": [
+        "vf_visual"
+      ],
+      "scope": "Fixed scenic landscape, river and protected tile audit."
+    },
+    "VF010": {
+      "lead": "vf_native",
+      "support": [
+        "vf_implementation",
+        "vf_review"
+      ],
+      "scope": "Bounded core transaction tests, save reconciliation; no parallel writes."
+    },
+    "VF011": {
+      "lead": "vf_native",
+      "support": [
+        "vf_visual"
+      ],
+      "scope": "Original neutral template, visual compatibility, no custom actor scripts."
+    },
+    "VF012": {
+      "lead": "vf_native",
+      "support": [
+        "vf_implementation",
+        "vf_review"
+      ],
+      "scope": "Pure deterministic scheduler first; real game-time evidence separately."
+    },
+    "VF101": {
+      "lead": "vf_native",
+      "support": [
+        "vf_review"
+      ],
+      "scope": "Top/bird camera true pause and exact restore."
+    },
+    "VF102": {
+      "lead": "vf_native",
+      "support": [
+        "vf_visual",
+        "vf_review"
+      ],
+      "scope": "Render-only NPC hide and safe restore, not Disable/Delete."
+    },
+    "VF103": {
+      "lead": "vf_native",
+      "support": [
+        "vf_visual",
+        "vf_implementation"
+      ],
+      "scope": "Measured grid mask plus actual routes and protected nature."
+    },
+    "VF104": {
+      "lead": "vf_native",
+      "support": [
+        "vf_implementation",
+        "vf_review"
+      ],
+      "scope": "Unlimited global resource pool proof (not player's inventory)."
+    },
+    "VF013": {
+      "lead": "vf_review",
+      "support": [
+        "vf_docs"
+      ],
+      "scope": "Independent P0 evidence/gate review, parent requests owner's approval."
+    }
+  },
+  "fallback": "If role/model unavailable, use supported explicit subagent model selection, else log actual current model and ask before critical task. Do not silently override or bypass permission/allowance.",
+  "limits": {
+    "max_concurrent_subagents": 2,
+    "max_concurrent_writers": 1,
+    "max_related_tasks_per_batch": 3,
+    "nested_launches_allowed": false
+  }
+}

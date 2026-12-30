@@ -1,0 +1,818 @@
+{
+  "schema_version": 1,
+  "baseline": "VillageFactory_Planning_v1.1",
+  "current_phase": "P0",
+  "authorized_phase": "P0",
+  "authorization_note": "Owner requested start Phase 0 only. Authorizing later phases requires recorded explicit owner approval.",
+  "phase_reviews": {
+    "P0": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    },
+    "P1": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    },
+    "P2": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    },
+    "P3": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    },
+    "P4": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    },
+    "P5": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    },
+    "P6": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    },
+    "P7": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    },
+    "P8": {
+      "status": "NOT_REVIEWED",
+      "owner_decision_ref": null
+    }
+  },
+  "task_states": {
+    "VF001": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [
+        "evidence/phase0/VF001/runtime.md"
+      ],
+      "notes": "Verified backup and staged runtime. Sandbox running after restart. Steam setup open. Cloud unconfirmed. T01 deferred by D-010.",
+      "updated_at": "2026-12-30T06:11:43.884689+07:00"
+    },
+    "VF002": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "Development authorized under D-010. Verification pending.",
+      "updated_at": "2026-12-30T06:11:43.884689+07:00"
+    },
+    "VF003": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "Development authorized under D-010. Verification pending.",
+      "updated_at": "2026-12-30T06:11:43.884689+07:00"
+    },
+    "VF004": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:15:40.399858+07:00"
+    },
+    "VF005": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:15:40.399858+07:00"
+    },
+    "VF006": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:15:40.399858+07:00"
+    },
+    "VF007": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:15:58.762042+07:00"
+    },
+    "VF008": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:15:58.762042+07:00"
+    },
+    "VF009": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:15:58.762042+07:00"
+    },
+    "VF010": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:18.494881+07:00"
+    },
+    "VF011": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:18.494881+07:00"
+    },
+    "VF012": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:18.494881+07:00"
+    },
+    "VF101": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:19.500771+07:00"
+    },
+    "VF102": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:19.500771+07:00"
+    },
+    "VF103": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:19.500771+07:00"
+    },
+    "VF104": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:20.526776+07:00"
+    },
+    "VF013": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:20.526776+07:00"
+    },
+    "VF014": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:54.899059+07:00"
+    },
+    "VF015": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:54.899059+07:00"
+    },
+    "VF016": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:54.899059+07:00"
+    },
+    "VF017": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:55.887834+07:00"
+    },
+    "VF018": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:55.887834+07:00"
+    },
+    "VF105": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:55.887834+07:00"
+    },
+    "VF106": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:56.855930+07:00"
+    },
+    "VF107": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:56.855930+07:00"
+    },
+    "VF019": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:56.855930+07:00"
+    },
+    "VF020": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:57.833289+07:00"
+    },
+    "VF021": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:57.833289+07:00"
+    },
+    "VF022": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:17:57.833289+07:00"
+    },
+    "VF023": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:14.902026+07:00"
+    },
+    "VF024": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:14.902026+07:00"
+    },
+    "VF025": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:14.903037+07:00"
+    },
+    "VF026": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:15.962976+07:00"
+    },
+    "VF027": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:15.962976+07:00"
+    },
+    "VF028": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:15.964489+07:00"
+    },
+    "VF029": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:16.987623+07:00"
+    },
+    "VF030": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:16.987623+07:00"
+    },
+    "VF108": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:16.987623+07:00"
+    },
+    "VF031": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:18.155551+07:00"
+    },
+    "VF032": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:19:18.156554+07:00"
+    },
+    "VF033": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:15.029265+07:00"
+    },
+    "VF034": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:15.030263+07:00"
+    },
+    "VF035": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:15.030263+07:00"
+    },
+    "VF109": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:16.249618+07:00"
+    },
+    "VF036": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:16.249618+07:00"
+    },
+    "VF037": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:16.249618+07:00"
+    },
+    "VF038": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:17.410444+07:00"
+    },
+    "VF039": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:17.410444+07:00"
+    },
+    "VF040": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:17.410444+07:00"
+    },
+    "VF041": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:18.540586+07:00"
+    },
+    "VF042": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:18.540586+07:00"
+    },
+    "VF043": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:20:18.540586+07:00"
+    },
+    "VF044": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:55.783407+07:00"
+    },
+    "VF045": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:55.784917+07:00"
+    },
+    "VF046": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:55.784917+07:00"
+    },
+    "VF047": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:57.332911+07:00"
+    },
+    "VF048": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:57.332911+07:00"
+    },
+    "VF049": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:57.332911+07:00"
+    },
+    "VF050": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:58.634804+07:00"
+    },
+    "VF051": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:58.634804+07:00"
+    },
+    "VF052": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:58.634804+07:00"
+    },
+    "VF053": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:59.779762+07:00"
+    },
+    "VF054": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:59.779762+07:00"
+    },
+    "VF055": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:22:59.779762+07:00"
+    },
+    "VF056": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:23:00.902785+07:00"
+    },
+    "VF057": {
+      "status": "IN_PROGRESS",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "D-010 implementation in progress, verification deferred.",
+      "updated_at": "2026-12-30T06:23:00.902785+07:00"
+    },
+    "VF058": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF059": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF060": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF061": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF062": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF063": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF064": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF065": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF066": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF067": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF068": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF069": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF070": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF071": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF072": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF073": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF074": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF075": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF076": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF077": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF078": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF079": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF080": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF081": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF082": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF083": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF084": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF085": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF086": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF087": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF088": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF089": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF090": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF091": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF092": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF093": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF094": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF095": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF096": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF097": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF098": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF099": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    },
+    "VF100": {
+      "status": "NOT_STARTED",
+      "gate_outcome": "NOT_RUN",
+      "evidence": [],
+      "notes": "",
+      "updated_at": null
+    }
+  },
+  "implementation_authorization": {
+    "through": "P4",
+    "decision_ref": "D-010",
+    "testing": "DEFERRED",
+    "release": false
+  }
+}
